@@ -1,6 +1,6 @@
-/** One transcription socket. The access token is not placed in the URL. */
+import { transcriptionSocketUrl } from '../../lib/config';
 
-const SOCKET_URL = 'ws://127.0.0.1:8000/ws/transcribe';
+/** One transcription socket. The access token is not placed in the URL. */
 
 export type ServerEvent = {
   type: string;
@@ -34,7 +34,9 @@ export function openLiveSocket(
   onDrop: () => void,
 ): Promise<LiveSocket> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`${SOCKET_URL}?ticket=${encodeURIComponent(ticket)}`);
+    const socket = new WebSocket(
+      `${transcriptionSocketUrl()}?ticket=${encodeURIComponent(ticket)}`,
+    );
     socket.binaryType = 'arraybuffer';
     const api: LiveSocket = {
       sendJson: (body) => {

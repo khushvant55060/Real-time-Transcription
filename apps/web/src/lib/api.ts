@@ -3,6 +3,7 @@
  * The refresh token stays in the httpOnly cookie.
  */
 
+import { API_BASE } from './config';
 import { ApiError, readProblem } from './problem';
 import type {
   Segment,
@@ -14,8 +15,6 @@ import type {
   SessionSummary,
   User,
 } from './types';
-
-const API_BASE = 'http://127.0.0.1:8000';
 
 type UserJson = {
   id: string;

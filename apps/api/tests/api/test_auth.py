@@ -48,7 +48,10 @@ async def test_register_sets_an_httponly_cookie_and_hides_the_password(api: Api)
     assert "password" not in response.text
     cookie = response.headers.get("set-cookie", "").lower()
     assert "httponly" in cookie
-    assert "samesite=lax" in cookie
+    if get_settings().cookie_secure:
+        assert "samesite=none" in cookie
+    else:
+        assert "samesite=lax" in cookie
     me = await api.client.get("/api/v1/me", headers=_bearer(body["access_token"]))
     assert me.status_code == 200
     assert me.json()["email"] == "ada@example.com"
