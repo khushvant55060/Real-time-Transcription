@@ -10,8 +10,9 @@ from app.config import get_settings
 
 
 def async_database_url(url: str) -> str:
-    """Use the ssl option asyncpg accepts. Neon writes sslmode instead."""
-    return _rewrite_ssl(url, source="sslmode", target="ssl")
+    """Use the ssl option asyncpg accepts. Neon writes sslmode and channel_binding."""
+    url = _rewrite_ssl(url, source="sslmode", target="ssl")
+    return _drop_query(url, "channel_binding")
 
 
 def sync_database_url(url: str) -> str:
@@ -28,6 +29,13 @@ def _rewrite_ssl(url: str, source: str, target: str) -> str:
     if value is not None and target not in query:
         required = {"require", "true", "1", "verify-full", "verify-ca"}
         query[target] = "require" if value in required else value
+    return urlunsplit(parts._replace(query=urlencode(query)))
+
+
+def _drop_query(url: str, name: str) -> str:
+    parts = urlsplit(url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    query = [(key, value) for key, value in pairs if key != name]
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 

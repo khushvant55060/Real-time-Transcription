@@ -21,6 +21,11 @@ def test_asyncpg_renames_sslmode() -> None:
     assert async_database_url(url) == "postgresql+asyncpg://user:secret@ep.neon.tech/neondb?ssl=require"
 
 
+def test_asyncpg_drops_channel_binding() -> None:
+    url = "postgresql+asyncpg://user:secret@ep.neon.tech/neondb?ssl=require&channel_binding=require"
+    assert async_database_url(url) == "postgresql+asyncpg://user:secret@ep.neon.tech/neondb?ssl=require"
+
+
 def test_local_url_is_unchanged_apart_from_the_driver() -> None:
     url = "postgresql+asyncpg://user:secret@localhost:5432/vaaniflow"
     assert async_database_url(url) == url
