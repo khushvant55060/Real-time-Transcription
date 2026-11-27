@@ -82,7 +82,4 @@ async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
         response.headers["Vary"] = "Origin"
-    detail = "".join(ch if 32 <= ord(ch) < 127 else " " for ch in str(exc))
-    response.headers["X-Error-Type"] = type(exc).__name__
-    response.headers["X-Error-Detail"] = " ".join(detail.split())[:200]
     return response
