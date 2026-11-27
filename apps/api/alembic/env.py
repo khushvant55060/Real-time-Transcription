@@ -3,7 +3,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from app.config import get_settings
+from app.db import sync_database_url
 from app.models import Base
 from sqlalchemy import engine_from_config, pool
 
@@ -15,7 +15,9 @@ target_metadata = Base.metadata
 
 
 def _sync_url() -> str:
-    return get_settings().database_url.replace("+asyncpg", "+psycopg2")
+    from app.config import get_settings
+
+    return sync_database_url(get_settings().database_url)
 
 
 def run_migrations_offline() -> None:
