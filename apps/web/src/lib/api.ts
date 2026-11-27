@@ -59,6 +59,9 @@ type SessionJson = {
 let accessToken: string | null = null;
 let refreshInFlight: Promise<User | null> | null = null;
 
+const WAKE_ATTEMPTS = 12;
+const WAKE_DELAY_MS = 5_000;
+
 function toUser(body: UserJson): User {
   return {
     id: body.id,
@@ -109,19 +112,26 @@ async function send(path: string, init: RequestInit, retry: boolean): Promise<Re
   if (accessToken) {
     headers.set('Authorization', `Bearer ${accessToken}`);
   }
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers,
-      credentials: 'include',
-    });
-  } catch {
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < WAKE_ATTEMPTS; attempt += 1) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers,
+        credentials: 'include',
+      });
+      break;
+    } catch {
+      if (attempt === WAKE_ATTEMPTS - 1) break;
+      await new Promise((resolve) => window.setTimeout(resolve, WAKE_DELAY_MS));
+    }
+  }
+  if (!response) {
     throw new ApiError({
       type: 'about:blank',
       title: 'NETWORK',
       status: 0,
-      detail: 'Cannot reach VaaniFlow. Check that the API is running.',
+      detail: 'The server is waking up. Wait a few seconds, then reload this page.',
       code: 'NETWORK',
     });
   }
