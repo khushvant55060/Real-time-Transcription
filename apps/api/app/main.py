@@ -74,4 +74,15 @@ async def handle_validation(_request: Request, exc: RequestValidationError) -> J
 @app.exception_handler(Exception)
 async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("request failed on %s", request.url.path)
-    return _problem(500, "INTERNAL", "Something went wrong. Try again.")
+    response = _problem(500, "INTERNAL", "Something went wrong. Try again.")
+    # This handler runs outside the CORS middleware, so the browser would
+    # otherwise hide the failure and the page would call it a network error.
+    origin = request.headers.get("origin")
+    if origin and origin in settings.cors_origin_list:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Vary"] = "Origin"
+    detail = "".join(ch if 32 <= ord(ch) < 127 else " " for ch in str(exc))
+    response.headers["X-Error-Type"] = type(exc).__name__
+    response.headers["X-Error-Detail"] = " ".join(detail.split())[:200]
+    return response

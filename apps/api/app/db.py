@@ -39,8 +39,19 @@ def _drop_query(url: str, name: str) -> str:
     return urlunsplit(parts._replace(query=urlencode(query)))
 
 
+# Neon's pooler rejects named prepared statements. Unnamed statements work on
+# the direct host as well, so sign-up can run more than one query per request.
+_ASYNC_CONNECT_ARGS = {
+    "statement_cache_size": 0,
+    "prepared_statement_cache_size": 0,
+}
+
 _settings = get_settings()
-engine = create_async_engine(async_database_url(_settings.database_url), pool_pre_ping=True)
+engine = create_async_engine(
+    async_database_url(_settings.database_url),
+    pool_pre_ping=True,
+    connect_args=_ASYNC_CONNECT_ARGS,
+)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
