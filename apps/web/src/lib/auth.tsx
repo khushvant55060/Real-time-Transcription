@@ -17,7 +17,7 @@ type AuthStatus =
 type AuthContextValue = {
   state: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string, turnstileToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   clearUser: () => void;
@@ -60,8 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const user = await loginRequest(email, password);
         setState({ status: 'authenticated', user });
       },
-      async register(email, password, displayName) {
-        const user = await registerRequest(email, password, displayName);
+      async       register(email, password, displayName, turnstileToken) {
+        const user = await registerRequest(email, password, displayName, turnstileToken);
         setState({ status: 'authenticated', user });
       },
       async logout() {

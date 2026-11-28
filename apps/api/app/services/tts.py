@@ -11,6 +11,7 @@ from app.config import Settings
 from app.domain import AI_VOICE_DISCLOSURE, SAMPLE_RATE_HZ, TTS_VOICES
 from app.errors import NotFoundError, ValidationFailed
 from app.repositories.segments import SegmentRepository
+from app.services.controls import require_read_aloud
 from app.services.usage import UsageService
 from app.speech.factory import build_tts
 from app.speech.split import split_speech
@@ -81,6 +82,7 @@ class TtsService:
         return list(TTS_VOICES), AI_VOICE_DISCLOSURE
 
     async def _prepare(self, user_id: uuid.UUID, request: SpeechRequest) -> tuple[str, list[str]]:
+        await require_read_aloud(self._session, self._settings)
         text = await self._text(user_id, request)
         chunks = split_speech(text, self._settings.tts_max_chars)
         if not chunks:

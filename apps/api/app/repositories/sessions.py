@@ -322,6 +322,8 @@ def _apply_filters(stmt: Select[Any], user_id: uuid.UUID, filters: SessionFilter
         query = query.where(Session.status == filters.status)
     if filters.language:
         query = query.where(Session.language_mode == filters.language)
+    if filters.source:
+        query = query.where(Session.source == filters.source)
     if filters.created_from is not None:
         query = query.where(Session.created_at >= filters.created_from)
     if filters.created_to is not None:

@@ -27,6 +27,14 @@ class UnauthorizedError(AppError):
         super().__init__(message, code="UNAUTHORIZED", status_code=401)
 
 
+class LoginDenied(UnauthorizedError):
+    """Wrong password. The route records the attempt after this leaves the request transaction."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.failed_password = True
+
+
 class ForbiddenError(AppError):
     def __init__(self, message: str = "This endpoint is only available on this machine.") -> None:
         super().__init__(message, code="FORBIDDEN", status_code=403)

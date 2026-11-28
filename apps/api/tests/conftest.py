@@ -15,6 +15,9 @@ from app.security.rate_limit import reset_limits
 
 _TRUNCATE = """
 TRUNCATE TABLE
+  audit_events,
+  rate_buckets,
+  app_controls,
   usage_events,
   ws_tickets,
   idempotency_keys,
@@ -82,6 +85,8 @@ async def api() -> AsyncIterator[Api]:
             "speech_provider": "fake",
             "auth_rate_per_minute": 10_000,
             "ticket_rate_per_minute": 10_000,
+            "signup_per_hour": 10_000,
+            "password_failure_limit": 10_000,
         }
     )
     reset_limits()

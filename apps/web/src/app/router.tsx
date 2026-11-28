@@ -3,11 +3,11 @@ import { Navigate, Outlet, Route, BrowserRouter as Router, Routes } from 'react-
 import { LandingPage } from '../features/auth/LandingPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RegisterPage } from '../features/auth/RegisterPage';
+import { AccountPage } from '../features/account/AccountPage';
 import { LibraryPage } from '../features/library/LibraryPage';
 import { LivePage } from '../features/recording/LivePage';
-import { StudioPage } from '../features/studio/StudioPage';
+import { OwnerPage } from '../features/owner/OwnerPage';
 import { SessionDetailPage } from '../features/library/SessionDetailPage';
-import { SettingsPage } from '../features/settings/SettingsPage';
 import { useAuth } from '../lib/auth';
 
 function LoadingScreen() {
@@ -52,8 +52,10 @@ export function AppRouter() {
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/library/:sessionId" element={<SessionDetailPage />} />
           <Route path="/record/:sessionId" element={<LivePage />} />
-          <Route path="/studio" element={<StudioPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/settings" element={<Navigate to="/account" replace />} />
+          <Route path="/studio" element={<Navigate to="/library" replace />} />
+          <Route path="/owner" element={<OwnerPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

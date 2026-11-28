@@ -35,6 +35,14 @@ async def transcribe(websocket: WebSocket) -> None:
         await websocket.close()
         return
     user_id, session_id = identity
+    if not await _transcription_open(factory):
+        await _send_error(
+            websocket,
+            "PAUSED",
+            "Recording is paused. You can still read what you saved.",
+        )
+        await websocket.close()
+        return
     room = LiveRoom(factory, settings, build_stt(settings), user_id, session_id)
     try:
         started = await _until_start(websocket, room)
@@ -51,6 +59,14 @@ def _factory(websocket: WebSocket) -> async_sessionmaker[AsyncSession]:
     if isinstance(stored, async_sessionmaker):
         return stored
     return SessionLocal
+
+
+async def _transcription_open(factory: async_sessionmaker[AsyncSession]) -> bool:
+    from app.services.controls import load_controls
+
+    async with unit_of_work(factory) as session:
+        controls = await load_controls(session, get_settings())
+        return controls.transcription_enabled
 
 
 async def _consume(

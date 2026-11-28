@@ -1,5 +1,25 @@
 const MINUTE_MS = 60_000;
 
+/** Human label for how the words got into the library. */
+export function sourceLabel(source: string): string {
+  if (source === 'pasted') return 'Pasted';
+  return 'Spoken';
+}
+
+/** Clock time for a history row. */
+export function formatClock(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+/** A short length for the account page. */
+export function formatSpeechMinutes(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0 min';
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} sec`;
+  const minutes = seconds / 60;
+  if (minutes < 10) return `${minutes.toFixed(1)} min`;
+  return `${Math.round(minutes)} min`;
+}
+
 /** Format a stored duration the way the library cards show it. */
 export function formatDuration(durationMs: number | null): string {
   if (durationMs == null) return '—';

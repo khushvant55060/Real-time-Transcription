@@ -47,6 +47,7 @@ class SessionDetail(BaseModel):
     title: str
     status: str
     language_mode: str
+    source: str
     started_at: datetime | None
     ended_at: datetime | None
     duration_ms: int | None
@@ -65,6 +66,7 @@ class SessionListItem(BaseModel):
     title: str
     status: str
     language_mode: str
+    source: str
     duration_ms: int | None
     is_pinned: bool
     archived_at: datetime | None

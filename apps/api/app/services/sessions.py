@@ -8,6 +8,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain import (
+    SOURCE_PASTED,
+    SOURCE_RECORDING,
     STATUS_COMPLETED,
     STATUS_INTERRUPTED,
     STATUS_RECORDING,
@@ -232,6 +234,7 @@ class SessionService:
                 title=body.title,
                 status=STATUS_COMPLETED,
                 language_mode=body.language_mode,
+                source=SOURCE_PASTED,
                 started_at=now,
                 ended_at=now,
                 duration_ms=0,
@@ -246,6 +249,7 @@ class SessionService:
                 title=body.title,
                 status=STATUS_RECORDING,
                 language_mode=body.language_mode,
+                source=SOURCE_RECORDING,
                 started_at=now,
                 notes=body.notes,
                 is_pinned=False,
@@ -322,6 +326,7 @@ def _list_item(row: Session, tags: list[str], snippet: str | None) -> SessionLis
         title=row.title,
         status=row.status,
         language_mode=row.language_mode,
+        source=row.source,
         duration_ms=row.duration_ms,
         is_pinned=row.is_pinned,
         archived_at=row.archived_at,
@@ -339,6 +344,7 @@ def _detail(row: Session, tags: list[str], segments: list[TranscriptSegment]) ->
         title=row.title,
         status=row.status,
         language_mode=row.language_mode,
+        source=row.source,
         started_at=row.started_at,
         ended_at=row.ended_at,
         duration_ms=row.duration_ms,

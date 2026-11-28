@@ -4,6 +4,7 @@ export type User = {
   id: string;
   email: string;
   displayName: string | null;
+  isOwner: boolean;
   settings: Record<string, unknown>;
 };
 
@@ -23,6 +24,7 @@ export type SessionSummary = {
   title: string;
   status: string;
   languageMode: string;
+  source: string;
   durationMs: number | null;
   isPinned: boolean;
   archivedAt: string | null;
@@ -46,6 +48,7 @@ export type SessionQuery = {
   q?: string;
   status?: string;
   language?: string;
+  source?: string;
   tag?: string;
   from?: string;
   to?: string;

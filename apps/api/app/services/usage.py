@@ -9,12 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.errors import RateLimitedError
 from app.models import UsageEvent
+from app.repositories.controls import ControlsRepository
 from app.repositories.usage import UsageRepository, UsageTotals
 from app.speech.pricing import estimate_cost_usd
 
 
 class UsageService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
+        self._session = session
         self._repo = UsageRepository(session)
         self._settings = settings
 
@@ -64,14 +66,15 @@ class UsageService:
         extra_stt_seconds: Decimal = Decimal(0),
         extra_tts_chars: int = 0,
     ) -> None:
+        controls = await ControlsRepository(self._session).get_or_create(self._settings)
         today = await self._repo.totals(_start_of_today())
-        if today.estimated_usd + extra_cost > self._settings.daily_cost_usd:
+        if today.estimated_usd + extra_cost > controls.daily_cost_usd:
             raise RateLimitedError(
                 "Daily speech budget reached. No further speech calls will be made today."
             )
-        if today.stt_audio_seconds + extra_stt_seconds > self._settings.daily_stt_seconds:
+        if today.stt_audio_seconds + extra_stt_seconds > controls.daily_stt_seconds:
             raise RateLimitedError("Daily transcription time is used up.")
-        if today.tts_characters + extra_tts_chars > self._settings.daily_tts_chars:
+        if today.tts_characters + extra_tts_chars > controls.daily_tts_chars:
             raise RateLimitedError("Daily read-aloud character limit is used up.")
 
     async def summary(self) -> tuple[UsageTotals, UsageTotals, list[UsageEvent]]:

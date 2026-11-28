@@ -9,6 +9,7 @@ const session: SessionSummary = {
   title: 'Thursday lecture',
   status: 'interrupted',
   languageMode: 'hinglish',
+  source: 'recording',
   durationMs: null,
   isPinned: false,
   archivedAt: null,

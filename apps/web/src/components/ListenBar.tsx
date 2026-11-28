@@ -13,12 +13,14 @@ export function ListenBar({
   defaultVoice = 'marin',
   defaultSpeed = 1,
   attached = false,
+  pausedMessage = null,
 }: {
   text?: string;
   sessionId?: string;
   defaultVoice?: string;
   defaultSpeed?: number;
   attached?: boolean;
+  pausedMessage?: string | null;
 }) {
   const [voices, setVoices] = useState<string[]>(['marin']);
   const [disclosure, setDisclosure] = useState('This voice is AI-generated.');
@@ -99,7 +101,7 @@ export function ListenBar({
         <button
           className="rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           type="button"
-          disabled={busy}
+          disabled={busy || Boolean(pausedMessage)}
           onClick={() => void handlePlay()}
         >
           {busy ? 'Playing…' : 'Play'}
@@ -116,6 +118,7 @@ export function ListenBar({
         <button
           className="rounded-full border border-line-strong px-4 py-2 text-sm font-semibold"
           type="button"
+          disabled={Boolean(pausedMessage)}
           onClick={() => void handleDownload()}
         >
           Download audio
@@ -147,7 +150,9 @@ export function ListenBar({
           />
         </label>
       </div>
-      <p className="mt-2 text-xs text-muted">Reads the words as written. {disclosure}</p>
+      <p className="mt-2 text-xs text-muted">
+        {pausedMessage ?? `Reads the words as written. ${disclosure}`}
+      </p>
       {active ? <p className="mt-2 text-sm">{active}</p> : null}
       {error ? (
         <p className="mt-2 text-sm text-danger" role="alert">

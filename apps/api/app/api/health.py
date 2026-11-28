@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.api.deps import DbSession, SettingsDep
 from app.errors import ForbiddenError
+from app.repositories.controls import ControlsRepository
 from app.repositories.usage import UsageTotals
 from app.services.usage import UsageService
 from app.speech.pricing import PRICE_NOTE
@@ -86,8 +87,9 @@ async def ready(session: DbSession) -> dict[str, str]:
 async def usage(session: DbSession, settings: SettingsDep) -> UsageResponse:
     """Live totals for speech calls this app has made."""
     service = UsageService(session, settings)
+    controls = await ControlsRepository(session).get_or_create(settings)
     today, overall, recent = await service.summary()
-    remaining = settings.daily_cost_usd - today.estimated_usd
+    remaining = controls.daily_cost_usd - today.estimated_usd
     if remaining < 0:
         remaining = Decimal(0)
     return UsageResponse(
@@ -96,9 +98,9 @@ async def usage(session: DbSession, settings: SettingsDep) -> UsageResponse:
         today=_window(today),
         all_time=_window(overall),
         caps=UsageCaps(
-            daily_cost_usd=_money(settings.daily_cost_usd) or "0.000000",
-            daily_stt_seconds=settings.daily_stt_seconds,
-            daily_tts_chars=settings.daily_tts_chars,
+            daily_cost_usd=_money(controls.daily_cost_usd) or "0.000000",
+            daily_stt_seconds=controls.daily_stt_seconds,
+            daily_tts_chars=controls.daily_tts_chars,
             remaining_usd_today=_money(remaining) or "0.000000",
         ),
         recent=[

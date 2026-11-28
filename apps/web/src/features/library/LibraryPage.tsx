@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { AppHeader } from '../../components/AppHeader';
 import {
   createRecordingSession,
   createTextSession,
   finishSession,
+  getProduct,
   listSessions,
   resumeSession,
   restoreSession,
+  type ProductState,
 } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ApiError } from '../../lib/problem';
 import type { SessionDraft, SessionQuery, SessionSummary } from '../../lib/types';
-import { AccountMenu } from './AccountMenu';
-import { recordingLanguage } from './format';
+import { recordingLanguage, formatWhen } from './format';
 import { InterruptedBanner } from './InterruptedBanner';
 import { PasteWordsDialog } from './NewSessionDialog';
 import { SessionCard } from './SessionCard';
 
 const CHIPS = [
   { id: 'all', label: 'All' },
+  { id: 'spoken', label: 'Spoken' },
+  { id: 'pasted', label: 'Pasted' },
   { id: 'hi', label: 'Hindi' },
   { id: 'en', label: 'English' },
   { id: 'hinglish', label: 'Both' },
@@ -32,6 +36,8 @@ function queryFor(chip: Chip, q: string, cursor?: string): SessionQuery {
   const query: SessionQuery = { limit: 20, cursor, archived: 'include' };
   if (q) query.q = q;
   if (chip === 'hi' || chip === 'en' || chip === 'hinglish') query.language = chip;
+  if (chip === 'spoken') query.source = 'recording';
+  if (chip === 'pasted') query.source = 'pasted';
   if (chip === 'interrupted') query.status = 'interrupted';
   return query;
 }
@@ -55,11 +61,26 @@ export function LibraryPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [deletedId, setDeletedId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [product, setProduct] = useState<ProductState | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setQuery(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    let active = true;
+    getProduct()
+      .then((value) => {
+        if (active) setProduct(value);
+      })
+      .catch(() => {
+        if (active) setProduct(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   useEffect(() => {
     const id = (location.state as { deletedId?: string } | null)?.deletedId;
@@ -164,36 +185,36 @@ export function LibraryPage() {
   }
 
   const emptyLibrary = !loading && items.length === 0 && !query && chip === 'all';
+  const recordingPaused = product != null && !product.transcriptionEnabled;
+  const groups = groupHistory(items);
 
   return (
     <main id="main" className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <span className="font-semibold text-teal">VaaniFlow</span>
-          <span className="text-sm font-semibold">Library</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <AccountMenu />
-          <button
-            className="rounded-full border border-line-strong px-4 py-2 text-sm font-semibold"
-            type="button"
-            onClick={() => {
-              setCreateError(null);
-              setDialogOpen(true);
-            }}
-          >
-            Paste words
-          </button>
-          <button
-            className="rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white hover:bg-teal-ink disabled:opacity-60"
-            type="button"
-            disabled={creating}
-            onClick={() => void handleRecord()}
-          >
-            Record
-          </button>
-        </div>
-      </header>
+      <AppHeader section="Library">
+        <button
+          className="rounded-full border border-line-strong bg-card px-4 py-2 text-sm font-semibold"
+          type="button"
+          onClick={() => {
+            setCreateError(null);
+            setDialogOpen(true);
+          }}
+        >
+          Paste words
+        </button>
+        <button
+          className="rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white hover:bg-teal-ink disabled:opacity-60"
+          type="button"
+          disabled={creating || recordingPaused}
+          onClick={() => void handleRecord()}
+        >
+          Record
+        </button>
+      </AppHeader>
+      <p className="mt-3 text-sm text-muted">
+        {recordingPaused
+          ? 'Recording is paused. You can still read what you saved, and paste words.'
+          : 'Paste words saves them as written. They are not translated. Listen reads a saved session.'}
+      </p>
 
       <label className="mt-6 block" htmlFor="library-search">
         <span className="sr-only">Search your words</span>
@@ -254,8 +275,9 @@ export function LibraryPage() {
           <h2 className="font-serif text-3xl font-normal">Say a sentence.</h2>
           <p className="mt-2 text-muted">The words stay here. You can fix them and hear them again.</p>
           <button
-            className="mt-5 rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white"
+            className="mt-5 rounded-full bg-teal px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             type="button"
+            disabled={recordingPaused}
             onClick={() => void handleRecord()}
           >
             Record
@@ -275,9 +297,16 @@ export function LibraryPage() {
       {!loading && !emptyLibrary && items.length === 0 ? (
         <p className="mt-8 text-muted">No sessions match this search.</p>
       ) : null}
-      <div className="mt-4 grid gap-3">
-        {items.map((session) => (
-          <SessionCard key={session.id} session={session} />
+      <div className="mt-4 grid gap-6">
+        {groups.map((group) => (
+          <section key={group.label}>
+            <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">{group.label}</h2>
+            <div className="mt-2 grid gap-3">
+              {group.items.map((session) => (
+                <SessionCard key={session.id} session={session} />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
       {cursor ? (
@@ -299,4 +328,18 @@ export function LibraryPage() {
       />
     </main>
   );
+}
+
+function groupHistory(items: SessionSummary[]): { label: string; items: SessionSummary[] }[] {
+  const groups: { label: string; items: SessionSummary[] }[] = [];
+  for (const item of items) {
+    const label = formatWhen(item.createdAt);
+    const last = groups[groups.length - 1];
+    if (!last || last.label !== label) {
+      groups.push({ label, items: [item] });
+    } else {
+      last.items.push(item);
+    }
+  }
+  return groups;
 }

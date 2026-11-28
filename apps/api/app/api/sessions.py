@@ -10,7 +10,10 @@ from app.api.deps import CurrentUser, DbSession, SettingsDep
 from app.domain import SessionFilters
 from app.schemas.sessions import SessionCreate, SessionDetail, SessionList, SessionUpdate
 from app.schemas.speech import TicketOut
+from app.security.client_ip import client_info
 from app.security.rate_limit import ticket_limit
+from app.services.audit import AuditService
+from app.services.controls import require_transcription
 from app.services.export import ExportService
 from app.services.sessions import SessionService
 from app.services.tickets import TicketService
@@ -32,6 +35,7 @@ def _filters(
     sort: Annotated[Literal["newest", "oldest", "title", "duration"], Query()] = "newest",
     cursor: Annotated[str | None, Query(max_length=500)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    source: Annotated[Literal["recording", "pasted"] | None, Query()] = None,
 ) -> SessionFilters:
     text = q.strip() if q else None
     return SessionFilters(
@@ -45,18 +49,34 @@ def _filters(
         sort=sort,
         cursor=cursor,
         limit=limit,
+        source=source,
     )
 
 
 @router.post("/sessions", response_model=SessionDetail)
 async def create_session(
     body: SessionCreate,
+    request: Request,
     user: CurrentUser,
     session: DbSession,
+    settings: SettingsDep,
     response: Response,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> SessionDetail:
+    if not body.text_only:
+        await require_transcription(session, settings)
     outcome = await SessionService(session).create(user.id, body, idempotency_key)
+    if outcome.created:
+        info = client_info(request)
+        await AuditService(session).write(
+            action="session_created",
+            actor=user,
+            target_type="session",
+            target_id=outcome.session.id,
+            ip=info.ip,
+            user_agent=info.user_agent,
+            detail={"source": outcome.session.source},
+        )
     response.status_code = status.HTTP_201_CREATED if outcome.created else status.HTTP_200_OK
     return outcome.session
 
@@ -92,11 +112,21 @@ async def update_session(
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_session(
     session_id: UUID,
+    request: Request,
     user: CurrentUser,
     session: DbSession,
     version: Annotated[int, Query(ge=1)],
 ) -> None:
     await SessionService(session).delete(user.id, session_id, version)
+    info = client_info(request)
+    await AuditService(session).write(
+        action="session_deleted",
+        actor=user,
+        target_type="session",
+        target_id=session_id,
+        ip=info.ip,
+        user_agent=info.user_agent,
+    )
 
 
 @router.post("/sessions/{session_id}/restore", response_model=SessionDetail)
@@ -113,7 +143,9 @@ async def resume_session(
     session_id: UUID,
     user: CurrentUser,
     session: DbSession,
+    settings: SettingsDep,
 ) -> SessionDetail:
+    await require_transcription(session, settings)
     return await SessionService(session).resume(user.id, session_id)
 
 
@@ -129,6 +161,7 @@ async def finish_session(
 @router.get("/sessions/{session_id}/export")
 async def export_session(
     session_id: UUID,
+    request: Request,
     user: CurrentUser,
     session: DbSession,
     export_format: Annotated[Literal["txt", "pdf"], Query(alias="format")],
@@ -141,6 +174,16 @@ async def export_session(
         export_format=export_format,
         version=version,
         timestamps=timestamps,
+    )
+    info = client_info(request)
+    await AuditService(session).write(
+        action="download",
+        actor=user,
+        target_type="session",
+        target_id=session_id,
+        ip=info.ip,
+        user_agent=info.user_agent,
+        detail={"format": export_format},
     )
     return Response(
         content=content,
@@ -157,6 +200,7 @@ async def issue_ticket(
     session: DbSession,
     settings: SettingsDep,
 ) -> TicketOut:
-    ticket_limit(request, str(user.id), settings)
+    await ticket_limit(request, str(user.id), settings)
+    await require_transcription(session, settings)
     raw, lifetime = await TicketService(session, settings).issue(user.id, session_id)
     return TicketOut(ticket=raw, expires_in=lifetime)

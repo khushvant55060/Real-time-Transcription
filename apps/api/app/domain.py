@@ -14,6 +14,9 @@ LANGUAGE_HI = "hi"
 LANGUAGE_EN = "en"
 LANGUAGE_HINGLISH = "hinglish"
 
+SOURCE_RECORDING = "recording"
+SOURCE_PASTED = "pasted"
+
 SORT_NEWEST = "newest"
 SORT_OLDEST = "oldest"
 SORT_TITLE = "title"
@@ -64,3 +67,4 @@ class SessionFilters:
     sort: str
     cursor: str | None
     limit: int
+    source: str | None = None

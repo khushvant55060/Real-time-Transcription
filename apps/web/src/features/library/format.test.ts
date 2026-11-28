@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDuration, formatWhen, languageLabel, recordingLanguage, spokenLabel, statusLabel } from './format';
+import { formatDuration, formatWhen, languageLabel, recordingLanguage, sourceLabel, spokenLabel, statusLabel } from './format';
 
 describe('library formatting', () => {
   it('shows short durations as under a minute', () => {
@@ -22,5 +22,7 @@ describe('library formatting', () => {
     expect(recordingLanguage('auto')).toBe('hinglish');
     expect(recordingLanguage('en')).toBe('en');
     expect(statusLabel('interrupted')).toBe('Interrupted');
+    expect(sourceLabel('pasted')).toBe('Pasted');
+    expect(sourceLabel('recording')).toBe('Spoken');
   });
 });

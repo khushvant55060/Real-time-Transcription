@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     heartbeat_timeout_s: int = 30
     auth_rate_per_minute: int = 10
     ticket_rate_per_minute: int = 30
+    signup_per_hour: int = 5
+    password_failure_limit: int = 10
+    password_lock_minutes: int = 15
+    owner_email: str = ""
+    turnstile_site_key: str = ""
+    turnstile_secret: SecretStr = SecretStr("")
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -60,3 +60,10 @@ class RefreshTokenRepository:
             )
             .values(revoked_at=func.now())
         )
+
+    async def revoke_except(self, keep_hash: str | None) -> None:
+        """Revoke every live token except the one presented by this request."""
+        stmt = update(RefreshToken).where(RefreshToken.revoked_at.is_(None))
+        if keep_hash:
+            stmt = stmt.where(RefreshToken.token_hash != keep_hash)
+        await self._session.execute(stmt.values(revoked_at=func.now()))

@@ -20,6 +20,7 @@ type UserJson = {
   id: string;
   email: string;
   display_name: string | null;
+  is_owner: boolean;
   settings: Record<string, unknown>;
 };
 
@@ -45,6 +46,7 @@ type SessionJson = {
   title: string;
   status: string;
   language_mode: string;
+  source?: string;
   duration_ms: number | null;
   notes?: string | null;
   is_pinned: boolean;
@@ -67,6 +69,7 @@ function toUser(body: UserJson): User {
     id: body.id,
     email: body.email,
     displayName: body.display_name,
+    isOwner: Boolean(body.is_owner),
     settings: body.settings ?? {},
   };
 }
@@ -77,6 +80,7 @@ function toSummary(body: SessionJson): SessionSummary {
     title: body.title,
     status: body.status,
     languageMode: body.language_mode,
+    source: body.source ?? 'recording',
     durationMs: body.duration_ms,
     isPinned: body.is_pinned,
     archivedAt: body.archived_at,
@@ -191,10 +195,18 @@ async function signIn(path: string, body: Record<string, string>): Promise<User>
 }
 
 /** Create an account and keep the access token in memory. */
-export function register(email: string, password: string, displayName: string): Promise<User> {
+export function register(
+  email: string,
+  password: string,
+  displayName: string,
+  turnstileToken?: string,
+): Promise<User> {
   const body: Record<string, string> = { email, password };
   if (displayName.trim()) {
     body.display_name = displayName.trim();
+  }
+  if (turnstileToken) {
+    body.turnstile_token = turnstileToken;
   }
   return signIn('/api/v1/auth/register', body);
 }
@@ -222,27 +234,75 @@ export async function logoutEverywhere(): Promise<void> {
   }
 }
 
-export type SettingsChange = {
+/** Save the name plus language, theme, voice, and speed. */
+export async function updateAccount(input: {
+  displayName: string;
   languageMode: string;
   theme: 'light' | 'dark';
   voice: string;
   speed: number;
-};
-
-/** Save language, theme, voice, and speed on the signed-in account. */
-export async function updateProfile(settings: SettingsChange): Promise<User> {
+}): Promise<User> {
   const body = await request<UserJson>('/api/v1/me', {
     method: 'PATCH',
     body: JSON.stringify({
+      display_name: input.displayName.trim(),
       settings: {
-        language_mode: settings.languageMode,
-        theme: settings.theme,
-        voice: settings.voice,
-        speed: settings.speed,
+        language_mode: input.languageMode,
+        theme: input.theme,
+        voice: input.voice,
+        speed: input.speed,
       },
     }),
   });
   return toUser(body);
+}
+
+export type AuthStatus = {
+  signupEnabled: boolean;
+  turnstileSiteKey: string | null;
+};
+
+/** Whether sign-up is open, and the public bot-check key when the owner turned it on. */
+export async function getAuthStatus(): Promise<AuthStatus> {
+  const body = await request<{ signup_enabled: boolean; turnstile_site_key: string | null }>(
+    '/api/v1/auth/status',
+  );
+  return {
+    signupEnabled: body.signup_enabled,
+    turnstileSiteKey: body.turnstile_site_key,
+  };
+}
+
+export type ProductState = {
+  transcriptionEnabled: boolean;
+  readAloudEnabled: boolean;
+};
+
+/** Whether recording and read-aloud are currently allowed. */
+export async function getProduct(): Promise<ProductState> {
+  const body = await request<{ transcription_enabled: boolean; read_aloud_enabled: boolean }>(
+    '/api/v1/me/product',
+  );
+  return {
+    transcriptionEnabled: body.transcription_enabled,
+    readAloudEnabled: body.read_aloud_enabled,
+  };
+}
+
+export type MonthUsage = {
+  transcriptionSeconds: number;
+  readAloudCharacters: number;
+};
+
+/** This account's speech totals since the first day of the month. */
+export async function getMonthUsage(): Promise<MonthUsage> {
+  const body = await request<{ transcription_seconds: string; read_aloud_characters: number }>(
+    '/api/v1/me/usage',
+  );
+  return {
+    transcriptionSeconds: Number(body.transcription_seconds),
+    readAloudCharacters: body.read_aloud_characters,
+  };
 }
 
 /** Delete the account and every transcript. */
@@ -459,4 +519,243 @@ function toSegment(body: SegmentJson): Segment {
 /** Mark an interrupted session completed. */
 export async function finishSession(id: string): Promise<SessionDetail> {
   return toDetail(await request<SessionJson>(`/api/v1/sessions/${id}/finish`, { method: 'POST' }));
+}
+
+export type OwnerPerson = {
+  id: string;
+  email: string;
+  displayName: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+  status: 'active' | 'suspended';
+  sessionCount: number;
+  isOwner: boolean;
+};
+
+export type OwnerSession = {
+  id: string;
+  title: string;
+  status: string;
+  languageMode: string;
+  source: string;
+  durationMs: number | null;
+  createdAt: string;
+};
+
+export type UsageTotals = {
+  requests: number;
+  transcriptionSeconds: number;
+  readAloudCharacters: number;
+  inputTokens: number;
+  outputTokens: number;
+  estimatedUsd: string;
+  lastSpeechAt: string | null;
+};
+
+export type PersonUsage = {
+  userId: string | null;
+  email: string | null;
+  displayName: string | null;
+  usage: UsageTotals;
+};
+
+export type UsageReport = {
+  window: 'today' | '7d' | '30d';
+  totals: UsageTotals;
+  people: PersonUsage[];
+};
+
+export type ActivityItem = {
+  id: string;
+  actorEmail: string | null;
+  action: string;
+  ip: string | null;
+  detail: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type ProductControls = {
+  signupEnabled: boolean;
+  transcriptionEnabled: boolean;
+  readAloudEnabled: boolean;
+  emergencyLock: boolean;
+  turnstileEnabled: boolean;
+  dailyCostUsd: string;
+  dailySttSeconds: number;
+  dailyTtsChars: number;
+};
+
+type PersonJson = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+  last_seen_at: string | null;
+  status: 'active' | 'suspended';
+  session_count: number;
+  is_owner: boolean;
+  sessions?: SessionJson[];
+};
+
+function toPerson(body: PersonJson): OwnerPerson {
+  return {
+    id: body.id,
+    email: body.email,
+    displayName: body.display_name,
+    createdAt: body.created_at,
+    lastSeenAt: body.last_seen_at,
+    status: body.status,
+    sessionCount: body.session_count,
+    isOwner: body.is_owner,
+  };
+}
+
+function toUsage(body: {
+  requests: number;
+  transcription_seconds: string;
+  read_aloud_characters: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_usd: string;
+  last_speech_at: string | null;
+}): UsageTotals {
+  return {
+    requests: body.requests,
+    transcriptionSeconds: Number(body.transcription_seconds),
+    readAloudCharacters: body.read_aloud_characters,
+    inputTokens: body.input_tokens,
+    outputTokens: body.output_tokens,
+    estimatedUsd: body.estimated_usd,
+    lastSpeechAt: body.last_speech_at,
+  };
+}
+
+export async function listPeople(query: string): Promise<OwnerPerson[]> {
+  const suffix = query ? `?q=${encodeURIComponent(query)}` : '';
+  const body = await request<{ items: PersonJson[] }>(`/api/v1/owner/people${suffix}`);
+  return body.items.map(toPerson);
+}
+
+export async function personSessions(id: string): Promise<OwnerSession[]> {
+  const body = await request<PersonJson>(`/api/v1/owner/people/${id}`);
+  return (body.sessions ?? []).map((session) => ({
+    id: session.id,
+    title: session.title,
+    status: session.status,
+    languageMode: session.language_mode,
+    source: session.source ?? 'recording',
+    durationMs: session.duration_ms,
+    createdAt: session.created_at,
+  }));
+}
+
+export async function suspendPerson(id: string): Promise<void> {
+  await request(`/api/v1/owner/people/${id}/suspend`, { method: 'POST' });
+}
+
+export async function unsuspendPerson(id: string): Promise<void> {
+  await request(`/api/v1/owner/people/${id}/unsuspend`, { method: 'POST' });
+}
+
+export async function deletePerson(id: string): Promise<void> {
+  await request(`/api/v1/owner/people/${id}/delete`, {
+    method: 'POST',
+    body: JSON.stringify({ confirm: 'delete' }),
+  });
+}
+
+export async function grantOwner(id: string): Promise<void> {
+  await request(`/api/v1/owner/people/${id}/make-owner`, { method: 'POST' });
+}
+
+export async function revokeOwner(id: string): Promise<void> {
+  await request(`/api/v1/owner/people/${id}/remove-owner`, { method: 'POST' });
+}
+
+export async function ownerUsage(window: 'today' | '7d' | '30d'): Promise<UsageReport> {
+  const body = await request<{
+    window: 'today' | '7d' | '30d';
+    totals: Parameters<typeof toUsage>[0];
+    people: {
+      user_id: string | null;
+      email: string | null;
+      display_name: string | null;
+      usage: Parameters<typeof toUsage>[0];
+    }[];
+  }>(`/api/v1/owner/usage?window=${window}`);
+  return {
+    window: body.window,
+    totals: toUsage(body.totals),
+    people: body.people.map((person) => ({
+      userId: person.user_id,
+      email: person.email,
+      displayName: person.display_name,
+      usage: toUsage(person.usage),
+    })),
+  };
+}
+
+export async function ownerActivity(): Promise<ActivityItem[]> {
+  const body = await request<{
+    items: {
+      id: string;
+      actor_email: string | null;
+      action: string;
+      ip: string | null;
+      detail: Record<string, unknown>;
+      created_at: string;
+    }[];
+  }>('/api/v1/owner/activity');
+  return body.items.map((item) => ({
+    id: item.id,
+    actorEmail: item.actor_email,
+    action: item.action,
+    ip: item.ip,
+    detail: item.detail ?? {},
+    createdAt: item.created_at,
+  }));
+}
+
+export async function getControls(): Promise<ProductControls> {
+  const body = await request<{
+    signup_enabled: boolean;
+    transcription_enabled: boolean;
+    read_aloud_enabled: boolean;
+    emergency_lock: boolean;
+    turnstile_enabled: boolean;
+    daily_cost_usd: string;
+    daily_stt_seconds: number;
+    daily_tts_chars: number;
+  }>('/api/v1/owner/controls');
+  return {
+    signupEnabled: body.signup_enabled,
+    transcriptionEnabled: body.transcription_enabled,
+    readAloudEnabled: body.read_aloud_enabled,
+    emergencyLock: body.emergency_lock,
+    turnstileEnabled: body.turnstile_enabled,
+    dailyCostUsd: body.daily_cost_usd,
+    dailySttSeconds: body.daily_stt_seconds,
+    dailyTtsChars: body.daily_tts_chars,
+  };
+}
+
+export async function saveControls(controls: ProductControls): Promise<ProductControls> {
+  await request('/api/v1/owner/controls', {
+    method: 'PATCH',
+    body: JSON.stringify({
+      signup_enabled: controls.signupEnabled,
+      transcription_enabled: controls.transcriptionEnabled,
+      read_aloud_enabled: controls.readAloudEnabled,
+      emergency_lock: controls.emergencyLock,
+      turnstile_enabled: controls.turnstileEnabled,
+      daily_cost_usd: controls.dailyCostUsd,
+      daily_stt_seconds: controls.dailySttSeconds,
+      daily_tts_chars: controls.dailyTtsChars,
+    }),
+  });
+  return getControls();
+}
+
+export async function signOutOthers(): Promise<void> {
+  await request('/api/v1/owner/sign-out-others', { method: 'POST' });
 }

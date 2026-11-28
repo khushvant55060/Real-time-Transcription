@@ -5,16 +5,18 @@ import {
   deleteSession,
   downloadExport,
   editSegment,
+  getProduct,
   getSession,
   revertSegment,
   updateSession,
   type ExportChoice,
+  type ProductState,
 } from '../../lib/api';
 import { ApiError } from '../../lib/problem';
 import type { Segment, SessionDetail } from '../../lib/types';
 import { ListenBar } from '../../components/ListenBar';
 import { useAuth } from '../../lib/auth';
-import { spokenLabel, statusLabel } from './format';
+import { sourceLabel, spokenLabel, statusLabel } from './format';
 
 /** Title, notes, tags, pin, archive, and the saved phrases. */
 export function SessionDetailPage() {
@@ -35,10 +37,25 @@ export function SessionDetailPage() {
     timestamps: false,
   });
   const [exporting, setExporting] = useState(false);
+  const [product, setProduct] = useState<ProductState | null>(null);
   const auth = useAuth();
   const savedSettings = auth.state.status === 'authenticated' ? auth.state.user.settings : {};
   const defaultVoice = typeof savedSettings.voice === 'string' ? savedSettings.voice : 'marin';
   const defaultSpeed = typeof savedSettings.speed === 'number' ? savedSettings.speed : 1;
+
+  useEffect(() => {
+    let active = true;
+    getProduct()
+      .then((value) => {
+        if (active) setProduct(value);
+      })
+      .catch(() => {
+        if (active) setProduct(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -181,7 +198,8 @@ export function SessionDetailPage() {
             />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted">
-                {spokenLabel(session.languageMode)}
+                {sourceLabel(session.source)}
+                {session.languageMode !== 'auto' ? ` · ${spokenLabel(session.languageMode)}` : ''}
                 {needsAttention ? ` · ${statusLabel(session.status)}` : ''}
                 {saved ? ' · Saved' : ''}
               </p>
@@ -345,6 +363,11 @@ export function SessionDetailPage() {
               defaultVoice={defaultVoice}
               defaultSpeed={defaultSpeed}
               attached
+              pausedMessage={
+                product && !product.readAloudEnabled
+                  ? 'Read-aloud is paused. Saved text stays.'
+                  : null
+              }
             />
           </div>
         </>
